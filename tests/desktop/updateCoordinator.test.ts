@@ -173,6 +173,23 @@ describe('applying an update', () => {
     expect(h.pending).toEqual({ from: '1.9.17', to: '1.9.18' })
   })
 
+  it('still exits when stopping the app fails, so the helper is not left waiting on it', async () => {
+    const h = harness()
+    const coordinator = createUpdateCoordinator({
+      ...h.ports,
+      shutdown: async () => {
+        h.log.push('shutdown')
+        throw new Error('Called end on pool more than once')
+      },
+    })
+    await coordinator.check()
+    h.log.length = 0
+
+    await coordinator.apply()
+
+    expect(h.log.slice(-2)).toEqual(['shutdown', 'exit'])
+  })
+
   it('waits while work is running and installs the moment it ends', async () => {
     const h = harness()
     h.state.busy = true
