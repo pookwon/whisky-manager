@@ -674,10 +674,12 @@ export async function createAppContext(options: AppContextOptions): Promise<AppC
     sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
     now: () => systemClock.now(),
     onError: (error) => {
-      // Only a code or the error's class name: a failing save's own message can
-      // quote the nickname rows it was inserting, as the member walk's can.
-      if (error instanceof CollectionPageError) diagnostics.error('attendance', error.code)
-      else if (error instanceof Error) diagnostics.error('attendance', error.name)
+      // A read failure logs its code with the parser rule beside it, as the post
+      // walk does: the rule names a path and a post id, never the page's content.
+      // A save failure goes through the member walk's filter, because a query
+      // error's own message quotes the nickname rows it was inserting.
+      if (error instanceof CollectionPageError) diagnostics.error('attendance', error.message)
+      else if (error instanceof Error) diagnostics.error('attendance', safeMemberErrorFields(error))
       else diagnostics.error('attendance', 'non-Error thrown')
     },
   })
