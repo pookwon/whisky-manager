@@ -59,7 +59,12 @@ import { createBoardSearchPageFetcher } from './boardSearchPageFetcher.js'
 import { createArticleProbeRunner, type ArticleProbeRunner } from './articleProbeRunner.js'
 import { createArticleFetcher } from './articleFetcher.js'
 import { createArticleBodyFetcher } from './articleBodyFetcher.js'
-import { createAttendanceCollection, ATTENDANCE_BOARD_MENU_ID, type AttendanceCollection } from './attendanceCollection.js'
+import {
+  createAttendanceCollection,
+  ATTENDANCE_BOARD_MENU_ID,
+  ATTENDANCE_COLLECT_SINCE_MS,
+  type AttendanceCollection,
+} from './attendanceCollection.js'
 import { CollectionPageError } from './collectionPageError.js'
 import { safeMemberErrorFields } from './memberErrorLog.js'
 import { createMemberCollectionJob } from './collectionJob.js'
@@ -665,6 +670,7 @@ export async function createAppContext(options: AppContextOptions): Promise<AppC
   const attendanceCollection = createAttendanceCollection({
     repository: () => (collection.kind === 'ready' ? collection.attendanceRepository : null),
     listFetcher: createBoardPageFetcher(transport, () => randomUUID(), ATTENDANCE_BOARD_MENU_ID),
+    collectSinceMs: ATTENDANCE_COLLECT_SINCE_MS,
     bodyFetcher: createArticleBodyFetcher(transport, () => randomUUID()),
     isConnected: () => transport.isConnected(),
     lock: collectionLock,

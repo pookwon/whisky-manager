@@ -808,7 +808,7 @@ export const TEXT = {
   },
   attendance: {
     pageHeading: '개근 기록',
-    why: 'Member of the Month 게시판의 댓글·게시글·방문 개근 글에서 닉네임과 기간을 읽어 저장합니다. 글과 회원에게는 어떤 조치도 하지 않습니다.',
+    why: 'Member of the Month 게시판의 댓글·게시글·방문 개근 글 가운데 2025년 1월 이후에 올라온 글에서 닉네임과 기간을 읽어 저장합니다. 글과 회원에게는 어떤 조치도 하지 않습니다.',
     start: '수집 시작',
     stop: '중지',
     lastRead: (when: string) => `마지막 수집 ${when} (KST)`,

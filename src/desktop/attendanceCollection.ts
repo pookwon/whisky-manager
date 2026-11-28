@@ -1,6 +1,7 @@
 import { parseAttendanceTitle } from '../shared/attendanceTitle.js'
 import { parseAttendanceWinners } from '../shared/attendanceWinners.js'
 import { collectionDelayMs, type CollectionPacing } from '../shared/collectionPacing.js'
+import { kstMonthRange } from '../shared/kst.js'
 import type { Random } from '../shared/ports.js'
 import type { ArticleBodyFetcher } from './articleBodyFetcher.js'
 import type { AttendancePostRecord, AttendanceRepository } from './collection-db/attendanceRepository.js'
@@ -10,6 +11,14 @@ import { FEED_HORIZON_PAGE, type BoardPageFetcher } from './collectionOrchestrat
 
 /** The Member of the Month board, where every attendance round is posted. */
 export const ATTENDANCE_BOARD_MENU_ID = '207'
+
+/**
+ * The first posting time the operator wants collected: 2025-01-01 00:00 KST.
+ * Earlier rounds are neither listed nor read. A round is placed by when it was
+ * posted, so the round for the last days of December 2024, posted on New
+ * Year's Day, is the first one kept.
+ */
+export const ATTENDANCE_COLLECT_SINCE_MS = kstMonthRange(2025, 1).startMs
 
 /** The code a failure keeps when the error is not one a page read already named. */
 const UNEXPECTED_ERROR = 'ATTENDANCE_UNEXPECTED_ERROR'
@@ -32,6 +41,8 @@ export type AttendanceStartResult = 'STARTED' | 'ALREADY_RUNNING' | 'EXTENSION_O
 export interface AttendanceCollectionDeps {
   readonly repository: () => AttendanceRepository | null
   readonly listFetcher: BoardPageFetcher            // already bound to ATTENDANCE_BOARD_MENU_ID
+  /** Posts posted before this are skipped, and the list walk ends at the first page holding nothing newer. */
+  readonly collectSinceMs: number
   readonly bodyFetcher: ArticleBodyFetcher
   readonly isConnected: () => boolean
   readonly lock: CollectionLock
@@ -125,7 +136,13 @@ export function createAttendanceCollection(deps: AttendanceCollectionDeps): Atte
     state = 'done'
   }
 
-  /** Walk pages newest first, returning the attendance posts the list names, deduped. */
+  /**
+   * Walk pages newest first, returning the attendance posts the list names,
+   * deduped. The list is ordered by posting time, but this cafe's pages are
+   * known to come back out of order now and then (see `collectionOrchestrator`),
+   * so one stray old post does not end the walk: only a page whose every new
+   * post is older than the cutoff does.
+   */
   async function walkList(pace: () => Promise<void>): Promise<AttendancePostRecord[]> {
     const seen = new Set<string>()
     const attendance = new Map<string, AttendancePostRecord>()
@@ -137,10 +154,13 @@ export function createAttendanceCollection(deps: AttendanceCollectionDeps): Atte
       listPage = pageNumber
       if (list.items.length === 0) break
       let allSeen = true
+      let allBeforeCutoff = true
       for (const item of list.items) {
         if (seen.has(item.postId)) continue
         allSeen = false
         seen.add(item.postId)
+        if (item.postedAt < deps.collectSinceMs) continue
+        allBeforeCutoff = false
         const title = parseAttendanceTitle(item.title, item.postedAt)
         // A title null enough to parse as `other` has no post to store; an
         // attendance title is always a real string by the time it is one.
@@ -154,7 +174,7 @@ export function createAttendanceCollection(deps: AttendanceCollectionDeps): Atte
           })
         }
       }
-      if (allSeen) break
+      if (allSeen || allBeforeCutoff) break
     }
     return [...attendance.values()]
   }

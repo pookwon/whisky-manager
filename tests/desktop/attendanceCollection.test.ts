@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   ATTENDANCE_BOARD_MENU_ID,
+  ATTENDANCE_COLLECT_SINCE_MS,
   createAttendanceCollection,
   type AttendanceCollectionDeps,
 } from '../../src/desktop/attendanceCollection.js'
@@ -65,6 +66,8 @@ interface Config {
   readonly onListRead?: (p: number) => void
   readonly onBodyRead?: (postId: string) => void
   readonly onSleep?: (ms: number) => void
+  /** Defaults to 0, so a test that is not about the cutoff keeps every post. */
+  readonly collectSinceMs?: number
 }
 
 type Saved =
@@ -106,6 +109,7 @@ function harness(config: Config) {
   const deps: AttendanceCollectionDeps = {
     repository: () => (config.noRepository === true ? null : repository),
     listFetcher,
+    collectSinceMs: config.collectSinceMs ?? 0,
     bodyFetcher,
     isConnected: () => config.connected !== false,
     lock,
@@ -309,5 +313,52 @@ describe('attendanceCollection', () => {
     await h.collection.settled()
     // 3 list reads + 3 body reads = 6 requests; the first waits nothing.
     expect(h.sleeps).toEqual([1_000, 1_000, 1_000, 1_000, 1_000])
+  })
+})
+
+describe('attendance collection cutoff', () => {
+  const settle = async (h: ReturnType<typeof harness>): Promise<void> => {
+    expect(h.collection.start()).toBe('STARTED')
+    await h.collection.settled()
+  }
+
+  it('starts at 2025-01-01 00:00 KST', () => {
+    expect(ATTENDANCE_COLLECT_SINCE_MS).toBe(Date.UTC(2024, 11, 31, 15))
+  })
+
+  it('skips posts posted before the cutoff and stops at the first page holding nothing newer', async () => {
+    const NEW_YEAR = item('700001', '[댓글 개근] 12월 21일 ~ 12월 31일', kst(2025, 1, 1, 7))
+    const LATE_2024 = item('699990', '[댓글 개근] 12월 11일 ~ 12월 20일', kst(2024, 12, 21, 7))
+    const h = harness({
+      pages: [page([COMMENT, NEW_YEAR, LATE_2024]), page([VISIT_2021]), page([POST])],
+      bodies: { '963461': winnersBody('963461', ['가상하나']), '700001': winnersBody('700001', ['가상둘']) },
+      collectSinceMs: ATTENDANCE_COLLECT_SINCE_MS,
+    })
+    await settle(h)
+    expect(h.listReads).toEqual([1, 2])
+    expect(h.bodyReads).toEqual(['963461', '700001'])
+    expect(h.saves).toEqual(['recorded 963461 [가상하나]', 'recorded 700001 [가상둘]'])
+    expect(h.collection.progress().state).toBe('done')
+  })
+
+  it('keeps walking past a page that holds one stray old post among new ones', async () => {
+    const STRAY_2024 = item('600001', '[방문 개근] 3월 1일 ~ 3월 10일', kst(2024, 3, 11, 7))
+    const EARLY_2025 = item('700100', '[게시글 개근] 1월 11일 ~ 1월 20일', kst(2025, 1, 21, 7))
+    const h = harness({
+      pages: [page([STRAY_2024, COMMENT]), page([EARLY_2025]), page([VISIT_2021])],
+      bodies: { '963461': winnersBody('963461', ['가상하나']), '700100': winnersBody('700100', ['가상둘']) },
+      collectSinceMs: ATTENDANCE_COLLECT_SINCE_MS,
+    })
+    await settle(h)
+    expect(h.listReads).toEqual([1, 2, 3])
+    expect(h.bodyReads).toEqual(['963461', '700100'])
+  })
+
+  it('reads nothing when every listed post is older than the cutoff', async () => {
+    const h = harness({ pages: [page([VISIT_2021]), page([COMMENT])], collectSinceMs: ATTENDANCE_COLLECT_SINCE_MS })
+    await settle(h)
+    expect(h.listReads).toEqual([1])
+    expect(h.bodyReads).toEqual([])
+    expect(h.saves).toEqual([])
   })
 })
