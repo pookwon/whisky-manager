@@ -142,7 +142,15 @@ export function createUpdateCoordinator(ports: UpdateCoordinatorPorts): UpdateCo
       return
     }
 
-    await ports.shutdown()
+    // The helper is already waiting for this process to end, and it will not
+    // install over a live app. A stop that throws must still end the process;
+    // otherwise the app lingers with its work stopped and the update never lands.
+    // The failure is not rethrown: nothing is left to hear it once the process ends.
+    try {
+      await ports.shutdown()
+    } catch {
+      // Exiting below is the whole of the handling.
+    }
     ports.exit()
   }
 
