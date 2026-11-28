@@ -109,4 +109,7 @@ jobs:
             echo 'No release files found' >&2
             exit 1
           fi
+          # The manual updater ships beside the MSI so an operator whose
+          # built-in update stalls can fetch both from the same page.
+          assets+=(scripts/windows/Update-WhiskyManager.ps1)
           gh release create "${GITHUB_REF_NAME}" "${assets[@]}" --title "Whisky Manager ${GITHUB_REF_NAME}" --generate-notes

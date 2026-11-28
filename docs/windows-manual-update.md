@@ -12,7 +12,7 @@
 ## 준비물
 
 - Windows 10 또는 11. 기본으로 들어 있는 **Windows PowerShell 5.1**이면 됩니다.
-- `scripts/windows/Update-WhiskyManager.ps1` 파일 하나. 저장소에서 받아 아무 폴더(예: `다운로드`)에 둡니다.
+- `Update-WhiskyManager.ps1` 파일 하나. [GitHub 릴리스 페이지](https://github.com/pookwon/whisky-manager/releases/latest)에서 MSI 옆에 함께 올라가 있습니다. 받아서 아무 폴더(예: `다운로드`)에 둡니다.
 - 인터넷 연결. 설치 파일을 미리 받아 두었다면 필요 없습니다.
 
 **관리자 권한은 필요 없습니다.** 이 앱은 사용자 단위로 설치됩니다. 앱을 쓰는 **그 계정**으로 로그인한 상태에서, 일반 PowerShell로 실행하세요. 다른 관리자 계정으로 실행하면 그 계정에 따로 설치됩니다.
