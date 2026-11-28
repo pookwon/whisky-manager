@@ -131,13 +131,13 @@ describe('parseCafeBoardSearchList', () => {
     value.result.articleList[0]!.item.readCount = -1
     expect(parseCafeBoardSearchList(value).items[0]!.viewCount).toBeNull()
     value.result.articleList[0]!.item.readCount = -2
-    expect(codeOf(() => parseCafeBoardSearchList(value))).toBe('INVALID_ARTICLE')
+    expect(parseCafeBoardSearchList(value).items[0]!.viewCount).toBeNull()
   })
 
-  it('refuses commentCount -2 (only -1 is a known unknown sentinel)', () => {
+  it('reads commentCount -2 as unknown, like -1', () => {
     const value = parsed()
     value.result.articleList[0]!.item.commentCount = -2
-    expect(codeOf(() => parseCafeBoardSearchList(value))).toBe('INVALID_ARTICLE')
+    expect(parseCafeBoardSearchList(value).items[0]!.commentCount).toBeNull()
   })
 
   it('reads a headed item the search cannot name as a prefix it does not know', () => {

@@ -77,7 +77,7 @@ describe('parseCafeArticleList', () => {
     expectParseError({ result: { articleList: [{ type: 'NOTICE', item: {} }], pageInfo: validPageInfo() } }, 'UNEXPECTED_LIST_ENTRY_TYPE')
 
     const badCount = validArticle()
-    badCount.readCount = -2
+    badCount.readCount = 1.5
     expectParseError({ result: { articleList: [{ type: 'ARTICLE', item: badCount }], pageInfo: validPageInfo() } }, 'INVALID_ARTICLE')
 
     const nullCount = { ...validArticle(), commentCount: null }
@@ -92,7 +92,7 @@ describe('parseCafeArticleList', () => {
     expectParseError({ result: { articleList: [{ type: 'ARTICLE', item: unsafeId }], pageInfo: validPageInfo() } }, 'INVALID_ARTICLE')
   })
 
-  it('reads a count the cafe answers -1 for as unknown, and still refuses other negatives', () => {
+  it('reads a count the cafe answers negative for as unknown', () => {
     // Captured 2026-10-08: board 207 page 11, article 452015 — a visit-count
     // event post — answered commentCount -1 and the whole page was refused.
     const unknownComments = { ...validArticle(), articleId: 452015, commentCount: -1 }
@@ -104,16 +104,16 @@ describe('parseCafeArticleList', () => {
     const unknownReplies = { ...validArticle(), replyArticleCount: -1 }
     expect(parseCafeArticleList({ result: { articleList: [{ type: 'ARTICLE', item: unknownReplies }], pageInfo: validPageInfo() } }).items[0]?.replyCount).toBeNull()
 
+    // Captured 2026-11-28: board 207 page 22, articleId 175898 answered -2.
     const belowSentinel = { ...validArticle(), commentCount: -2 }
-    expectParseError({ result: { articleList: [{ type: 'ARTICLE', item: belowSentinel }], pageInfo: validPageInfo() } }, 'INVALID_ARTICLE')
+    expect(parseCafeArticleList({ result: { articleList: [{ type: 'ARTICLE', item: belowSentinel }], pageInfo: validPageInfo() } }).items[0]?.commentCount).toBeNull()
   })
 
-  it('reads a total the page answers -1 or null for as unknown', () => {
-    for (const totalArticleCount of [-1, null]) {
+  it('reads a total the page answers negative or null for as unknown', () => {
+    for (const totalArticleCount of [-1, -2, null]) {
       const page = parseCafeArticleList({ result: { articleList: [{ type: 'ARTICLE', item: validArticle() }], pageInfo: { ...validPageInfo(), totalArticleCount } } })
       expect(page.pageInfo.totalArticleCount).toBeNull()
     }
-    expectParseError({ result: { articleList: [{ type: 'ARTICLE', item: validArticle() }], pageInfo: { ...validPageInfo(), totalArticleCount: -2 } } }, 'INVALID_PAGE_INFO')
   })
 
   it('reads both spellings a post without a prefix uses, and still rejects a headed post with no name', () => {
@@ -223,8 +223,8 @@ function countCodeOf(run: () => unknown): string | null {
 }
 
 describe('cafeCount', () => {
-  it('reads -1 as a count the cafe does not know', () => {
-    expect(countOf({ commentCount: -1 })).toBeNull()
+  it.each([-1, -2, -37])('reads %i as a count the cafe does not know', (value) => {
+    expect(countOf({ commentCount: value })).toBeNull()
   })
 
   it.each([0, 1, 4_812])('keeps the count %i', (value) => {
@@ -232,7 +232,6 @@ describe('cafeCount', () => {
   })
 
   it.each([
-    ['-2', { commentCount: -2 }],
     ['null', { commentCount: null }],
     ['a string', { commentCount: '3' }],
     ['a fraction', { commentCount: 1.5 }],
